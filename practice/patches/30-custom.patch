@@ -1,0 +1,229 @@
+diff --git a/README.md b/README.md
+index 2d6583c..dbae896 100644
+--- a/README.md
++++ b/README.md
+@@ -296,3 +296,13 @@ any inline comment becomes [REDACTED]. Matching outer quotes are retained.
+ This is a line filter, not a parser. Do not rely on it for multi-line
+ strings, JSON properties, shell exports, prose, or two statements on one line.
+ Review the resulting prompt manually before sharing.
++
++### Add project-specific names
++
++Use `files-to-prompt src --safe-mode --redact --redact-key MODEL_SERVICE_KEY`.
++Repeat --redact-key for additional ASCII identifiers (letters or underscore
++first, then letters, digits or underscores). Literal names extend the built-in
++set for this invocation only. Invalid keys or missing --redact exit with code 2
++before opening any output. With --redact, input must be UTF-8. A leading BOM
++is kept but ignored for key matching. Undecodable files are skipped with a
++warning. Without either protection option the upstream behavior is unchanged.
+diff --git a/files_to_prompt/cli.py b/files_to_prompt/cli.py
+index 239048d..ce9ad30 100644
+--- a/files_to_prompt/cli.py
++++ b/files_to_prompt/cli.py
+@@ -5,7 +5,7 @@ from fnmatch import fnmatch
+ 
+ import click
+ 
+-from .redaction import redact_content
++from .redaction import redact_content, redaction_keys
+ 
+ global_index = 1
+ 
+@@ -125,7 +125,7 @@ def process_path(
+     line_numbers=False,
+     safe_mode=False,
+     protected_output=None,
+-    redact=False,
++    mask_keys=None,
+ ):
+     def emit_file(candidate):
+         if safe_mode and (is_sensitive_file(candidate) or os.path.islink(candidate)):
+@@ -134,14 +134,14 @@ def process_path(
+         if protected_output and os.path.exists(candidate) and os.path.samefile(candidate, protected_output):
+             return
+         try:
+-            with open(candidate, "r") as f:
++            with open(candidate, "r", encoding="utf-8" if mask_keys else None) as f:
+                 content = f.read()
+         except UnicodeDecodeError:
+             warning_message = f"Warning: Skipping file {candidate} due to UnicodeDecodeError"
+             click.echo(click.style(warning_message, fg="red"), err=True)
+             return
+-        if redact:
+-            content = redact_content(content)
++        if mask_keys:
++            content = redact_content(content, mask_keys)
+         print_path(writer, candidate, content, claude_xml, markdown, line_numbers)
+ 
+     if os.path.isfile(path):
+@@ -258,7 +258,9 @@ def read_paths_from_stdin(use_null_separator):
+     help="Use NUL character as separator when reading from stdin",
+ )
+ @click.option("--safe-mode", is_flag=True, help="Skip sensitive filenames and file symlinks before reading.")
+-@click.option("--redact", is_flag=True, help="Mask built-in keys in single-line assignments.")
++@click.option("--redact", is_flag=True, help="Mask single-line assignments in UTF-8 text.")
++@click.option("--redact-key", "extra_keys", multiple=True, metavar="NAME",
++              help="Add a literal ASCII field name to --redact. Repeatable.")
+ @click.version_option()
+ def cli(
+     paths,
+@@ -274,6 +276,7 @@ def cli(
+     null,
+     safe_mode,
+     redact,
++    extra_keys,
+ ):
+     """
+     Takes one or more paths to files or directories and outputs every file,
+@@ -313,6 +316,13 @@ def cli(
+     global global_index
+     global_index = 1
+ 
++    if extra_keys and not redact:
++        raise click.UsageError("--redact-key requires --redact.")
++    try:
++        mask_keys = redaction_keys(extra_keys) if redact else None
++    except ValueError as exc:
++        raise click.BadParameter(str(exc), param_hint="--redact-key") from exc
++
+     # Read paths from stdin if available
+     stdin_paths = read_paths_from_stdin(use_null_separator=null)
+ 
+@@ -354,7 +364,7 @@ def cli(
+             markdown,
+             line_numbers,
+             safe_mode=safe_mode,
+-            redact=redact,
++            mask_keys=mask_keys,
+             protected_output=output_file if protected else None,
+         )
+     if claude_xml:
+diff --git a/files_to_prompt/redaction.py b/files_to_prompt/redaction.py
+index f4b432e..ede9844 100644
+--- a/files_to_prompt/redaction.py
++++ b/files_to_prompt/redaction.py
+@@ -12,10 +12,17 @@ ASSIGNMENT = re.compile(
+ )
+ 
+ 
+-def redact_content(content):
++def redaction_keys(extra):
++    """Make a per-invocation union. User-supplied names are never regexes."""
++    if any(not re.fullmatch(r"[A-Za-z_][A-Za-z_0-9]*", name) for name in extra):
++        raise ValueError("Each key must be an ASCII identifier.")
++    return BUILTIN_KEYS.union(name.lower() for name in extra)
++
++
++def redact_content(content, keys=BUILTIN_KEYS):
+     """Mask the entire RHS, including inline comments. Leave other lines intact."""
+     def replace(match):
+-        if match["name"].lower() not in BUILTIN_KEYS:
++        if match["name"].lower() not in keys:
+             return match[0]
+         value = match["value"].rstrip(" \t")
+         quote = ""
+@@ -23,4 +30,7 @@ def redact_content(content):
+             quote = value[0]
+         return f'{match["prefix"]}{quote}[REDACTED]{quote}'
+ 
++    # Keep the optional file signature without making it part of the first key.
++    if content.startswith("\ufeff"):
++        return "\ufeff" + ASSIGNMENT.sub(replace, content[1:])
+     return ASSIGNMENT.sub(replace, content)
+diff --git a/practice/03-review.md b/practice/03-review.md
+new file mode 100644
+index 0000000..b8a3fc1
+--- /dev/null
++++ b/practice/03-review.md
+@@ -0,0 +1,17 @@
++# v2.0 代码审查与后续变更单
++
++依据 v2.0 和 v1.0 的差异、22 项新测试、40 项既有测试及文件编码对照。以下为 Codex 辅助审查记录，供本人复核。
++
++## 保留的实现
++
++cli.py 的 emit_file 在过滤和读取后、print_path 之前调用 redact_content。单文件、目录和标准输入共用这个入口。组合测试中两个目标值均被替换，普通字段保留。v2.0 演示中同路径写入被拒绝，退出码 1，源文件字节不变。保留处理顺序及只新建输出的策略。
++
++## 需要调整的实现
++
++redaction.py 的 ASSIGNMENT 从行首空格或制表符开始匹配。额外对照只改变编码，普通 UTF-8 的首行被替换，带 UTF-8 BOM 的首行保留了合成值。两次命令退出码均为 0。U+FEFF 占据了第一个字符，表达式未匹配目标字段。见 evidence/25-v2-review.txt。保留完整字段名及右值整体替换，单独处理文件开头标记。增加自动化用例与相同样例复验。
++
++## 后续需求与修改范围
++
++v2.0 的演示保留了 MODEL_SERVICE_KEY。该字段未在原六个内置字段中，属于新增需求。新增可重复 --redact-key，要求与 --redact 同用。仅允许 ASCII 标识符，按小写合并为集合，禁止插入正则表达式。空值、非法字符、缺少主开关均返回 2，校验失败不创建文件。自定义规则仅当次有效。
++
++只改 cli.py、redaction.py、README.md 和新增 tests/test_custom_keys.py，保留此前所有测试。对字段并集、大小写、重复、相似字段、原文件字节和 BOM 首行进行验证，独立重跑旧 62 项。
+diff --git a/tests/test_custom_keys.py b/tests/test_custom_keys.py
+new file mode 100644
+index 0000000..cbb58fd
+--- /dev/null
++++ b/tests/test_custom_keys.py
+@@ -0,0 +1,68 @@
++"""Follow-up acceptance tests and BOM regression."""
++from pathlib import Path
++
++import pytest
++from click.testing import CliRunner
++
++from files_to_prompt.cli import cli
++
++
++@pytest.fixture
++def run(tmp_path, monkeypatch):
++    monkeypatch.chdir(tmp_path)
++    Path("a").write_bytes(b"Model_Key=VALUE1\nauth2='VALUE2'\nTOKEN=VALUE3\nmodel_key_hint=KEEP")
++    return CliRunner().invoke
++
++
++def test_union_and_no_rule_leak_between_runs(run):
++    a = run(cli, ["a", "--redact", "--redact-key", "model_key"])
++    b = run(cli, ["a", "--redact"])
++    assert a.exit_code == b.exit_code == 0
++    assert a.stdout.count("[REDACTED]") == 2
++    assert "VALUE1" not in a.output and "VALUE2" in a.output and "VALUE3" not in a.output
++    assert "model_key_hint=KEEP" in a.stdout
++    assert b.stdout.count("[REDACTED]") == 1 and "VALUE1" in b.stdout
++
++
++def test_multiple_custom_keys_and_duplicate(run):
++    Path("id_rsa").write_bytes(b"BLOCKED")
++    args = ["--safe-mode", "--redact", "-0", "-m", "-n", "-o", "new"]
++    for key in ["Model_Key", "auth2", "model_key", "TOKEN"]:
++        args.extend(["--redact-key", key])
++    r = run(cli, args, input="id_rsa\0a\0")
++    assert r.exit_code == 0, r.output
++    out = Path("new").read_text(encoding="utf-8")
++    assert out.count("[REDACTED]") == 3 and "4  model_key_hint=KEEP" in out
++    assert "VALUE" not in out + r.output and "BLOCKED" not in out + r.output
++
++
++@pytest.mark.parametrize("name", ["", " ", "a.b", ".*", "2field", "a-b", "a\n", "中文"])
++def test_invalid_key_creates_no_file(run, name):
++    r = run(cli, ["a", "--redact", "--redact-key", name, "-o", "out"])
++    assert r.exit_code == 2 and "ASCII identifier" in r.output
++    assert not Path("out").exists() and "VALUE" not in r.output
++
++
++def test_requires_redact(run):
++    r = run(cli, ["a", "--redact-key", "model_key", "-o", "out"])
++    assert r.exit_code == 2 and "requires --redact" in r.output
++    assert not Path("out").exists()
++
++
++def test_bom_first_assignment_and_comparison(run):
++    src = Path("config.py")
++    raw = 'PASSWORD = "SYNTHETIC ONE"\nold_password = "KEEP"\npassword == flag'.encode("utf-8-sig")
++    src.write_bytes(raw)
++    r = run(cli, [src.name, "--redact"])
++    assert r.exit_code == 0
++    assert "SYNTHETIC" not in r.output
++    assert '\ufeffPASSWORD = "[REDACTED]"\nold_password = "KEEP"\npassword == flag' in r.stdout
++    assert src.read_bytes() == raw
++
++
++def test_custom_first_assignment_in_directory(run):
++    Path("src").mkdir()
++    Path("src/app.cfg").write_bytes("_local=VALUE4".encode("utf-8-sig"))
++    r = run(cli, ["src", "-c", "--redact", "--redact-key", "_LOCAL"])
++    assert r.exit_code == 0 and "<documents>" in r.stdout
++    assert "VALUE4" not in r.output and "_local=[REDACTED]" in r.stdout

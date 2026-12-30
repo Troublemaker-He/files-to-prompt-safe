@@ -1,0 +1,276 @@
+diff --git a/README.md b/README.md
+index 06e1dad..df9e357 100644
+--- a/README.md
++++ b/README.md
+@@ -269,3 +269,17 @@ To run the tests:
+ ```bash
+ pytest
+ ```
++
++## Coursework extension — safe file selection
++
++Use `files-to-prompt src --safe-mode -o new-prompt.txt`. An opt-in check runs
++before opening each candidate from arguments, stdin, or recursive discovery.
++It skips file symlinks and the following case-insensitive basenames:
++`.env`, `.env.*`, `*.key`, `*.pem`, `id_rsa`, `id_ed25519`, `credentials.json`,
++`secrets.yaml`, and `secrets.json`. Existing directory filters apply first.
++Skip notices use stderr. In protected mode -o creates a **new** file only,
++and the output itself is excluded. No flag changes the default unless enabled.
++
++This is a filename policy. It does not detect renamed copies, hard links,
++or secrets inside ordinary text. Only process trusted local folders.
++The changes and module additions in this section belong to the course fork.
+diff --git a/files_to_prompt/cli.py b/files_to_prompt/cli.py
+index 7eee04f..efbf422 100644
+--- a/files_to_prompt/cli.py
++++ b/files_to_prompt/cli.py
+@@ -1,3 +1,4 @@
++# Course modification: opt-in file exclusion before reading, exclusive output creation.
+ import os
+ import sys
+ from fnmatch import fnmatch
+@@ -98,6 +99,16 @@ def print_as_markdown(writer, path, content, line_numbers):
+     writer(f"{backticks}")
+ 
+ 
++SENSITIVE_NAMES = {
++    ".env", "id_rsa", "id_ed25519", "credentials.json", "secrets.yaml", "secrets.json"
++}
++
++
++def is_sensitive_file(path):
++    name = os.path.basename(path).casefold()
++    return name in SENSITIVE_NAMES or name.startswith(".env.") or name.endswith((".pem", ".key"))
++
++
+ def process_path(
+     path,
+     extensions,
+@@ -110,14 +121,26 @@ def process_path(
+     claude_xml,
+     markdown,
+     line_numbers=False,
++    safe_mode=False,
++    protected_output=None,
+ ):
+-    if os.path.isfile(path):
++    def emit_file(candidate):
++        if safe_mode and (is_sensitive_file(candidate) or os.path.islink(candidate)):
++            click.echo(f"Safe mode: skipped {os.path.basename(candidate)} (name or link)", err=True)
++            return
++        if protected_output and os.path.exists(candidate) and os.path.samefile(candidate, protected_output):
++            return
+         try:
+-            with open(path, "r") as f:
+-                print_path(writer, path, f.read(), claude_xml, markdown, line_numbers)
++            with open(candidate, "r") as f:
++                content = f.read()
+         except UnicodeDecodeError:
+-            warning_message = f"Warning: Skipping file {path} due to UnicodeDecodeError"
++            warning_message = f"Warning: Skipping file {candidate} due to UnicodeDecodeError"
+             click.echo(click.style(warning_message, fg="red"), err=True)
++            return
++        print_path(writer, candidate, content, claude_xml, markdown, line_numbers)
++
++    if os.path.isfile(path):
++        emit_file(path)
+     elif os.path.isdir(path):
+         for root, dirs, files in os.walk(path):
+             if not include_hidden:
+@@ -154,22 +177,7 @@ def process_path(
+                 files = [f for f in files if f.endswith(extensions)]
+ 
+             for file in sorted(files):
+-                file_path = os.path.join(root, file)
+-                try:
+-                    with open(file_path, "r") as f:
+-                        print_path(
+-                            writer,
+-                            file_path,
+-                            f.read(),
+-                            claude_xml,
+-                            markdown,
+-                            line_numbers,
+-                        )
+-                except UnicodeDecodeError:
+-                    warning_message = (
+-                        f"Warning: Skipping file {file_path} due to UnicodeDecodeError"
+-                    )
+-                    click.echo(click.style(warning_message, fg="red"), err=True)
++                emit_file(os.path.join(root, file))
+ 
+ 
+ def read_paths_from_stdin(use_null_separator):
+@@ -244,6 +252,7 @@ def read_paths_from_stdin(use_null_separator):
+     is_flag=True,
+     help="Use NUL character as separator when reading from stdin",
+ )
++@click.option("--safe-mode", is_flag=True, help="Skip sensitive filenames and file symlinks before reading.")
+ @click.version_option()
+ def cli(
+     paths,
+@@ -257,6 +266,7 @@ def cli(
+     markdown,
+     line_numbers,
+     null,
++    safe_mode,
+ ):
+     """
+     Takes one or more paths to files or directories and outputs every file,
+@@ -305,8 +315,17 @@ def cli(
+     gitignore_rules = []
+     writer = click.echo
+     fp = None
++    protected = safe_mode
++    if protected:
++        for path in paths:
++            if not os.path.exists(path):
++                raise click.BadArgumentUsage(f"Path does not exist: {path}")
+     if output_file:
+-        fp = open(output_file, "w", encoding="utf-8")
++        try:
++            fp = open(output_file, "x" if protected else "w", encoding="utf-8")
++        except FileExistsError:
++            raise click.ClickException("Output already exists. Choose a new path.")
++        click.get_current_context().call_on_close(fp.close)
+         writer = lambda s: print(s, file=fp)
+     for path in paths:
+         if not os.path.exists(path):
+@@ -327,8 +346,8 @@ def cli(
+             claude_xml,
+             markdown,
+             line_numbers,
++            safe_mode=safe_mode,
++            protected_output=output_file if protected else None,
+         )
+     if claude_xml:
+         writer("</documents>")
+-    if fp:
+-        fp.close()
+diff --git a/practice/01-plan.md b/practice/01-plan.md
+new file mode 100644
+index 0000000..5c0981f
+--- /dev/null
++++ b/practice/01-plan.md
+@@ -0,0 +1,8 @@
++# 作业一开发前记录
++
++使用仓库 .agents/skills/files-to-prompt-safe-development/SKILL.md 1.0。20 项上游测试经 Windows 路径与 Click 适配通过，应用代码未改。仅改 cli.py、tests/test_safe_mode.py 和 README.md。保留现有的隐藏文件、忽略规则与扩展名筛选，默认不开启新模式。
++
++- 直接输入、递归目录、stdin（含 NUL）均须在读正文前排除 .env、.env.*、*.pem、*.key、id_rsa、id_ed25519、credentials.json、secrets.yaml、secrets.json，按文件名忽略大小写。stderr 只提示文件名和原因，不写正文。测试监视 open 调用。
++- 保留普通文件和相近文件名，核对 -m、-c、-n、-o 与已有 --ignore、-e 组合。比较源文件前后字节。
++- 保护模式下 -o 只创建新文件，避免同路径、多路径或目录内已有文件被截断。若新输出位于被遍历目录内，跳过输出自身。普通模式保留上游行为。
++- 不把文件名过滤表述为内容识别。不覆盖所有别名、特殊文件或并发替换。所有样例由测试临时生成。
+diff --git a/tests/test_safe_mode.py b/tests/test_safe_mode.py
+new file mode 100644
+index 0000000..a1b06e8
+--- /dev/null
++++ b/tests/test_safe_mode.py
+@@ -0,0 +1,107 @@
++"""Coursework 1: file selection and safe output, using synthetic fixtures."""
++import builtins
++import inspect
++import os
++from pathlib import Path
++
++import pytest
++from click.testing import CliRunner
++
++from files_to_prompt.cli import cli
++
++
++@pytest.fixture
++def run(tmp_path, monkeypatch):
++    monkeypatch.chdir(tmp_path)
++    opts = {"mix_stderr": False} if "mix_stderr" in inspect.signature(CliRunner).parameters else {}
++    runner = CliRunner(**opts)
++    return lambda *args, data="": runner.invoke(cli, list(args), input=data)
++
++
++@pytest.mark.parametrize("name", [
++    ".env", ".env.local", "ID_RSA", "id_ed25519", "client.PEM",
++    "private.key", "Credentials.JSON", "secrets.yaml", "secrets.json",
++])
++def test_direct_exclusion(run, name):
++    target = Path(name)
++    target.write_bytes(b"FIXTURE_A")
++    result = run("--safe-mode", name)
++    assert result.exit_code == 0, result.output
++    assert result.stdout == ""
++    assert name in result.stderr and "skipped" in result.stderr.lower()
++    assert "FIXTURE_A" not in result.stderr
++    assert target.read_bytes() == b"FIXTURE_A"
++
++
++@pytest.mark.parametrize("entry", ["direct", "directory", "stdin", "nul"])
++def test_never_open_excluded_file(run, entry, monkeypatch):
++    Path("src/sub").mkdir(parents=True)
++    blocked = Path("src/sub/credentials.json")
++    blocked.write_bytes(b"FIXTURE_B")
++    Path("src/sub/ok.txt").write_bytes(b"VISIBLE")
++    original = builtins.open
++    reads = []
++
++    def watch(path, *args, **kwargs):
++        if isinstance(path, (str, os.PathLike)) and Path(path).resolve() == blocked.resolve():
++            reads.append(str(path))
++        return original(path, *args, **kwargs)
++
++    monkeypatch.setattr(builtins, "open", watch)
++    args, data = {
++        "direct": ([str(blocked), "src/sub/ok.txt"], ""),
++        "directory": (["src"], ""),
++        "stdin": ([], str(blocked) + "\nsrc/sub/ok.txt"),
++        "nul": (["-0"], str(blocked) + "\0src/sub/ok.txt\0"),
++    }[entry]
++    result = run("--safe-mode", *args, data=data)
++    assert result.exit_code == 0, result.output
++    assert reads == []
++    assert "VISIBLE" in result.stdout and "credentials.json" in result.stderr
++    assert "FIXTURE_B" not in result.stdout + result.stderr
++
++
++@pytest.mark.parametrize("option,marker", [
++    ("-m", chr(96)*3 + "python"), ("-c", "<document_content>"), ("-n", "1  NORMAL"),
++])
++def test_combinations(run, option, marker):
++    Path("src").mkdir()
++    for name in [".env.test", "skip.py", "client.pem", "ignored.py", "note.txt"]:
++        Path("src", name).write_bytes(b"FIXTURE_C")
++    Path("src/.gitignore").write_bytes(b"ignored.py")
++    Path("src/ok.py").write_bytes(b"NORMAL")
++    r = run("src", "--safe-mode", "--include-hidden", "--ignore", "skip.py",
++            "-e", "py", "-e", "pem", "-e", "test", option, "-o", "out.txt")
++    assert r.exit_code == 0, r.output
++    out = Path("out.txt").read_text(encoding="utf-8")
++    assert marker in out and "NORMAL" in out and "FIXTURE_C" not in out
++    assert ".env.test" in r.stderr and "client.pem" in r.stderr
++    assert "FIXTURE_C" not in r.stderr and r.stdout == ""
++
++
++def test_default_and_similar_name(run):
++    Path("id_rsa").write_bytes(b"FIXTURE_D")
++    Path("id_rsa.pub").write_bytes(b"PUBLIC")
++    a = run(".")
++    b = run(".", "--safe-mode")
++    assert a.exit_code == b.exit_code == 0
++    assert "FIXTURE_D" in a.stdout and "FIXTURE_D" not in b.stdout
++    assert "PUBLIC" in a.stdout and "PUBLIC" in b.stdout
++
++
++@pytest.mark.parametrize("source", ["src", "src/file.txt"])
++def test_existing_output_untouched(run, source):
++    Path("src").mkdir()
++    target = Path("src/file.txt")
++    target.write_bytes(b"KEEP")
++    r = run(source, "--safe-mode", "-o", "src/./file.txt")
++    assert r.exit_code != 0 and "exist" in r.stderr.lower()
++    assert target.read_bytes() == b"KEEP"
++
++
++def test_new_output_not_included(run):
++    Path("a.txt").write_bytes(b"KEEP")
++    r = run(".", "--safe-mode", "-o", "result.txt")
++    assert r.exit_code == 0
++    text = Path("result.txt").read_text(encoding="utf-8")
++    assert "KEEP" in text and "result.txt" not in text

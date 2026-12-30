@@ -1,0 +1,216 @@
+diff --git a/README.md b/README.md
+index df9e357..2d6583c 100644
+--- a/README.md
++++ b/README.md
+@@ -283,3 +283,16 @@ and the output itself is excluded. No flag changes the default unless enabled.
+ This is a filename policy. It does not detect renamed copies, hard links,
+ or secrets inside ordinary text. Only process trusted local folders.
+ The changes and module additions in this section belong to the course fork.
++
++### Redact single-line assignments
++
++Run `files-to-prompt src --safe-mode --redact -o new-prompt.txt`.
++The independent `--redact` option processes text after file selection and
++before formatting. It protects new outputs in the same way as safe mode.
++A line must start with optional spaces/tabs and a complete ASCII identifier
++followed by = (not ==). The case-insensitive names are password, passwd,
++api_key, token, access_token, and secret_key. The entire right side including
++any inline comment becomes [REDACTED]. Matching outer quotes are retained.
++This is a line filter, not a parser. Do not rely on it for multi-line
++strings, JSON properties, shell exports, prose, or two statements on one line.
++Review the resulting prompt manually before sharing.
+diff --git a/files_to_prompt/cli.py b/files_to_prompt/cli.py
+index efbf422..239048d 100644
+--- a/files_to_prompt/cli.py
++++ b/files_to_prompt/cli.py
+@@ -5,6 +5,8 @@ from fnmatch import fnmatch
+ 
+ import click
+ 
++from .redaction import redact_content
++
+ global_index = 1
+ 
+ EXT_TO_LANG = {
+@@ -123,6 +125,7 @@ def process_path(
+     line_numbers=False,
+     safe_mode=False,
+     protected_output=None,
++    redact=False,
+ ):
+     def emit_file(candidate):
+         if safe_mode and (is_sensitive_file(candidate) or os.path.islink(candidate)):
+@@ -137,6 +140,8 @@ def process_path(
+             warning_message = f"Warning: Skipping file {candidate} due to UnicodeDecodeError"
+             click.echo(click.style(warning_message, fg="red"), err=True)
+             return
++        if redact:
++            content = redact_content(content)
+         print_path(writer, candidate, content, claude_xml, markdown, line_numbers)
+ 
+     if os.path.isfile(path):
+@@ -253,6 +258,7 @@ def read_paths_from_stdin(use_null_separator):
+     help="Use NUL character as separator when reading from stdin",
+ )
+ @click.option("--safe-mode", is_flag=True, help="Skip sensitive filenames and file symlinks before reading.")
++@click.option("--redact", is_flag=True, help="Mask built-in keys in single-line assignments.")
+ @click.version_option()
+ def cli(
+     paths,
+@@ -267,6 +273,7 @@ def cli(
+     line_numbers,
+     null,
+     safe_mode,
++    redact,
+ ):
+     """
+     Takes one or more paths to files or directories and outputs every file,
+@@ -315,7 +322,7 @@ def cli(
+     gitignore_rules = []
+     writer = click.echo
+     fp = None
+-    protected = safe_mode
++    protected = safe_mode or redact
+     if protected:
+         for path in paths:
+             if not os.path.exists(path):
+@@ -347,6 +354,7 @@ def cli(
+             markdown,
+             line_numbers,
+             safe_mode=safe_mode,
++            redact=redact,
+             protected_output=output_file if protected else None,
+         )
+     if claude_xml:
+diff --git a/files_to_prompt/redaction.py b/files_to_prompt/redaction.py
+new file mode 100644
+index 0000000..f4b432e
+--- /dev/null
++++ b/files_to_prompt/redaction.py
+@@ -0,0 +1,26 @@
++"""Course extension: redact values of complete single-line assignments."""
++import re
++
++
++BUILTIN_KEYS = frozenset({
++    "password", "passwd", "api_key", "token", "access_token", "secret_key",
++})
++ASSIGNMENT = re.compile(
++    r"^(?P<prefix>[ \t]*(?P<name>[A-Za-z_][A-Za-z_0-9]*)[ \t]*=(?!=)[ \t]*)"
++    r"(?P<value>[^\r\n]*)",
++    re.MULTILINE,
++)
++
++
++def redact_content(content):
++    """Mask the entire RHS, including inline comments. Leave other lines intact."""
++    def replace(match):
++        if match["name"].lower() not in BUILTIN_KEYS:
++            return match[0]
++        value = match["value"].rstrip(" \t")
++        quote = ""
++        if len(value) >= 2 and value[0] in ("'", '"') and value[-1] == value[0]:
++            quote = value[0]
++        return f'{match["prefix"]}{quote}[REDACTED]{quote}'
++
++    return ASSIGNMENT.sub(replace, content)
+diff --git a/practice/02-plan.md b/practice/02-plan.md
+new file mode 100644
+index 0000000..fa44b32
+--- /dev/null
++++ b/practice/02-plan.md
+@@ -0,0 +1,9 @@
++# 作业二首次开发前记录
++
++基线为 v1.0。按同一份 files-to-prompt-safe-development 1.0 执行。只调整 files_to_prompt/cli.py、README.md，新增 files_to_prompt/redaction.py 与 tests/test_redaction.py。保留已有测试和依赖。文档与过程记录独立保存。
++
++使用场景是把配置片段交给大模型。v1.0 实测可跳过 .env 和 credentials.json，但 config.py 中的模拟 PASSWORD 仍在标准输出。新增可选 --redact，限定一行只有一项 ASCII 标识符赋值，行首可缩进，等号两侧可有空格或制表符。忽略大小写并完整匹配 password、passwd、api_key、token、access_token、secret_key。将整行右值（含同行注释）替换为 [REDACTED]，完整包裹的单、双引号保留。没有开关时不处理。未列入的项目字段、JSON、跨行表达式、注释内的独立密钥不在本轮承诺内。
++
++1. 漏脱敏与误匹配。以带空格和转义符的值、空值、相近字段、同文件多行、无结尾换行作对照，对比完整文本及 stderr。
++2. 原文件保护。比较源文件字节。启用 --redact 或 --safe-mode 时对 -o 只允许创建新文件，遇已有目标即报错，不得出现截断。
++3. 旧功能兼容。检查单文件、递归目录、stdin、默认格式、-m、-c、-n、-o 与 --safe-mode 的组合。重新执行 40 项既有测试。
+diff --git a/tests/test_redaction.py b/tests/test_redaction.py
+new file mode 100644
+index 0000000..1661269
+--- /dev/null
++++ b/tests/test_redaction.py
+@@ -0,0 +1,79 @@
++"""Coursework 2: CLI-level redaction checks with synthetic values only."""
++from pathlib import Path
++
++import pytest
++from click.testing import CliRunner
++
++from files_to_prompt.cli import cli
++
++
++@pytest.fixture
++def run(tmp_path, monkeypatch):
++    monkeypatch.chdir(tmp_path)
++    return CliRunner().invoke
++
++
++@pytest.mark.parametrize("key", ["Password", "PASSWD", "API_KEY", "token", "access_token", "secret_key"])
++def test_builtin_names(run, key):
++    source = Path("config.py")
++    source.write_bytes(f'  {key} \t= "FIXTURE ONE"\n'.encode())
++    result = run(cli, ["config.py", "--redact"])
++    assert result.exit_code == 0, result.output
++    assert f'  {key} \t= "[REDACTED]"\n' in result.output
++    assert "FIXTURE" not in result.output and "ONE" not in result.output
++
++
++@pytest.mark.parametrize("value,expected", [
++    ("'TEST two'", "'[REDACTED]'"), ('"TEST \\"three\\""', '"[REDACTED]"'),
++    ("TEST=abc # comment", "[REDACTED]"), ("", "[REDACTED]"),
++    ('""', '"[REDACTED]"'), ("'TEST", "[REDACTED]"),
++])
++def test_exact_output_and_input_integrity(run, value, expected):
++    src = Path("settings.cfg")
++    raw = f"old_password=KEEP\r\npassword={value}\r\npassword_hint=OK\r\nn=3".encode()
++    src.write_bytes(raw)
++    r = run(cli, [src.name, "--redact", "-o", "result.txt"])
++    assert r.exit_code == 0 and not r.output
++    assert src.read_bytes() == raw
++    assert Path("result.txt").read_text(encoding="utf-8") == (
++        f"settings.cfg\n---\nold_password=KEEP\npassword={expected}\npassword_hint=OK\nn=3\n\n---\n"
++    )
++
++
++@pytest.mark.parametrize("extra,marker", [
++    ([], "---"), (["-n"], "1  password="), (["-m"], chr(96)*3+"python"),
++    (["-c"], "<document_content>"), (["-n", "-m"], "2  token="),
++])
++def test_format_after_filter_and_redaction(run, extra, marker):
++    Path("src").mkdir()
++    Path("src/credentials.json").write_bytes(b"BLOCKED")
++    Path("src/config.py").write_bytes(b"password=TEST1\ntoken=TEST2\nx=KEEP")
++    r = run(cli, ["src", "--safe-mode", "--redact"] + extra)
++    assert r.exit_code == 0, r.output
++    assert "BLOCKED" not in r.output and "TEST" not in r.output
++    assert r.stdout.count("[REDACTED]") == 2
++    assert "x=KEEP" in r.stdout and marker in r.stdout
++
++
++@pytest.mark.parametrize("sep,opts", [("\n", []), ("\0", ["-0"])])
++def test_stdin_and_default(run, sep, opts):
++    Path("one").write_bytes(b"password=TEST")
++    Path("two").write_bytes(b"api_key=TEST")
++    a = run(cli, ["one", "two"])
++    b = run(cli, ["--redact"] + opts, input=sep.join(["one", "two"]))
++    assert a.exit_code == b.exit_code == 0
++    assert a.output.count("TEST") == 2 and "TEST" not in b.output
++    assert b.stdout.count("[REDACTED]") == 2
++
++
++@pytest.mark.parametrize("entry", ["file", "directory", "stdin"])
++def test_reject_alias_before_truncation(run, entry):
++    Path("dir").mkdir()
++    item = Path("dir/settings.txt")
++    raw = b"token=TEST"
++    item.write_bytes(raw)
++    args = {"file": [str(item)], "directory": ["dir"], "stdin": []}[entry]
++    r = run(cli, args + ["--redact", "-o", "dir/./settings.txt"],
++            input=str(item) if entry == "stdin" else "")
++    assert r.exit_code == 1 and "exist" in r.output.lower()
++    assert item.read_bytes() == raw and "TEST" not in r.output
