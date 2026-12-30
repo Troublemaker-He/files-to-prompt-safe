@@ -1,0 +1,9 @@
+e41d336  2026-12-29T23:43:06+08:00  Import simonw/files-to-prompt 0.6 source snapshot 1b234ff
+4ba4d58  2026-12-29T23:43:57+08:00  Add repository development and regression skill v1.0
+ed7c633  2026-12-29T23:44:32+08:00  Adapt path and stderr assertions for Windows and Click without changing the application
+d4709d0  2026-12-29T23:45:17+08:00  Specify safe mode acceptance criteria and tests before implementation
+6f39a7d  2026-12-29T23:45:59+08:00  Filter sensitive names at the common read boundary and guard new outputs
+176543b  2026-12-29T23:47:00+08:00  Define single-line redaction requirements and regression cases
+5366ccc  2026-12-29T23:47:38+08:00  Mask complete single-line built-in assignments before formatting
+f00323f  2026-12-30T00:00:41+08:00  Record BOM review finding and specify custom field tests
+2e7fdc0  2026-12-30T00:01:26+08:00  Support repeatable custom keys and preserve the UTF-8 BOM during masking
