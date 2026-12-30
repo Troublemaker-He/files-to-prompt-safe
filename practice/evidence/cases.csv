@@ -1,0 +1,76 @@
+test_id,v1.0,v2.0,v2.1_previous,v2.1_all
+tests/test_custom_keys.py::test_bom_first_assignment_and_comparison,N/A,N/A,N/A,PASS
+tests/test_custom_keys.py::test_custom_first_assignment_in_directory,N/A,N/A,N/A,PASS
+tests/test_custom_keys.py::test_invalid_key_creates_no_file[ ],N/A,N/A,N/A,PASS
+tests/test_custom_keys.py::test_invalid_key_creates_no_file[.*],N/A,N/A,N/A,PASS
+tests/test_custom_keys.py::test_invalid_key_creates_no_file[2field],N/A,N/A,N/A,PASS
+tests/test_custom_keys.py::test_invalid_key_creates_no_file[\u4e2d\u6587],N/A,N/A,N/A,PASS
+tests/test_custom_keys.py::test_invalid_key_creates_no_file[],N/A,N/A,N/A,PASS
+tests/test_custom_keys.py::test_invalid_key_creates_no_file[a-b],N/A,N/A,N/A,PASS
+tests/test_custom_keys.py::test_invalid_key_creates_no_file[a.b],N/A,N/A,N/A,PASS
+tests/test_custom_keys.py::test_invalid_key_creates_no_file[a\n],N/A,N/A,N/A,PASS
+tests/test_custom_keys.py::test_multiple_custom_keys_and_duplicate,N/A,N/A,N/A,PASS
+tests/test_custom_keys.py::test_requires_redact,N/A,N/A,N/A,PASS
+tests/test_custom_keys.py::test_union_and_no_rule_leak_between_runs,N/A,N/A,N/A,PASS
+tests/test_files_to_prompt.py::test_basic_functionality,PASS,PASS,PASS,PASS
+tests/test_files_to_prompt.py::test_binary_file_warning,PASS,PASS,PASS,PASS
+tests/test_files_to_prompt.py::test_ignore_gitignore,PASS,PASS,PASS,PASS
+tests/test_files_to_prompt.py::test_ignore_patterns,PASS,PASS,PASS,PASS
+tests/test_files_to_prompt.py::test_include_hidden,PASS,PASS,PASS,PASS
+tests/test_files_to_prompt.py::test_line_numbers,PASS,PASS,PASS,PASS
+tests/test_files_to_prompt.py::test_markdown[--markdown],PASS,PASS,PASS,PASS
+tests/test_files_to_prompt.py::test_markdown[-m],PASS,PASS,PASS,PASS
+tests/test_files_to_prompt.py::test_mixed_paths_with_options,PASS,PASS,PASS,PASS
+tests/test_files_to_prompt.py::test_multiple_paths,PASS,PASS,PASS,PASS
+tests/test_files_to_prompt.py::test_output_option[--output],PASS,PASS,PASS,PASS
+tests/test_files_to_prompt.py::test_output_option[-o],PASS,PASS,PASS,PASS
+tests/test_files_to_prompt.py::test_paths_from_arguments_and_stdin,PASS,PASS,PASS,PASS
+tests/test_files_to_prompt.py::test_reading_paths_from_stdin[test_dir1/file1.txt\ntest_dir2/file2.txt-extra_args0],PASS,PASS,PASS,PASS
+tests/test_files_to_prompt.py::test_reading_paths_from_stdin[test_dir1/file1.txt\ntest_dir2/file2.txt-extra_args1],PASS,PASS,PASS,PASS
+tests/test_files_to_prompt.py::test_reading_paths_from_stdin[test_dir1/file1.txt\x00test_dir2/file2.txt-extra_args2],PASS,PASS,PASS,PASS
+tests/test_files_to_prompt.py::test_reading_paths_from_stdin[test_dir1/file1.txt\x00test_dir2/file2.txt-extra_args3],PASS,PASS,PASS,PASS
+tests/test_files_to_prompt.py::test_specific_extensions,PASS,PASS,PASS,PASS
+tests/test_files_to_prompt.py::test_xml_format_dir[args0],PASS,PASS,PASS,PASS
+tests/test_files_to_prompt.py::test_xml_format_dir[args1],PASS,PASS,PASS,PASS
+tests/test_redaction.py::test_builtin_names[API_KEY],N/A,PASS,PASS,PASS
+tests/test_redaction.py::test_builtin_names[PASSWD],N/A,PASS,PASS,PASS
+tests/test_redaction.py::test_builtin_names[Password],N/A,PASS,PASS,PASS
+tests/test_redaction.py::test_builtin_names[access_token],N/A,PASS,PASS,PASS
+tests/test_redaction.py::test_builtin_names[secret_key],N/A,PASS,PASS,PASS
+tests/test_redaction.py::test_builtin_names[token],N/A,PASS,PASS,PASS
+"tests/test_redaction.py::test_exact_output_and_input_integrity[""""-""[REDACTED]""]",N/A,PASS,PASS,PASS
+"tests/test_redaction.py::test_exact_output_and_input_integrity[""TEST \\""three\\""""-""[REDACTED]""]",N/A,PASS,PASS,PASS
+tests/test_redaction.py::test_exact_output_and_input_integrity['TEST two'-'[REDACTED]'],N/A,PASS,PASS,PASS
+tests/test_redaction.py::test_exact_output_and_input_integrity['TEST-[REDACTED]],N/A,PASS,PASS,PASS
+tests/test_redaction.py::test_exact_output_and_input_integrity[-[REDACTED]],N/A,PASS,PASS,PASS
+tests/test_redaction.py::test_exact_output_and_input_integrity[TEST=abc # comment-[REDACTED]],N/A,PASS,PASS,PASS
+tests/test_redaction.py::test_format_after_filter_and_redaction[extra0----],N/A,PASS,PASS,PASS
+tests/test_redaction.py::test_format_after_filter_and_redaction[extra1-1  password=],N/A,PASS,PASS,PASS
+tests/test_redaction.py::test_format_after_filter_and_redaction[extra2-```python],N/A,PASS,PASS,PASS
+tests/test_redaction.py::test_format_after_filter_and_redaction[extra3-<document_content>],N/A,PASS,PASS,PASS
+tests/test_redaction.py::test_format_after_filter_and_redaction[extra4-2  token=],N/A,PASS,PASS,PASS
+tests/test_redaction.py::test_reject_alias_before_truncation[directory],N/A,PASS,PASS,PASS
+tests/test_redaction.py::test_reject_alias_before_truncation[file],N/A,PASS,PASS,PASS
+tests/test_redaction.py::test_reject_alias_before_truncation[stdin],N/A,PASS,PASS,PASS
+tests/test_redaction.py::test_stdin_and_default[\n-opts0],N/A,PASS,PASS,PASS
+tests/test_redaction.py::test_stdin_and_default[\x00-opts1],N/A,PASS,PASS,PASS
+tests/test_safe_mode.py::test_combinations[-c-<document_content>],PASS,PASS,PASS,PASS
+tests/test_safe_mode.py::test_combinations[-m-```python],PASS,PASS,PASS,PASS
+tests/test_safe_mode.py::test_combinations[-n-1  NORMAL],PASS,PASS,PASS,PASS
+tests/test_safe_mode.py::test_default_and_similar_name,PASS,PASS,PASS,PASS
+tests/test_safe_mode.py::test_direct_exclusion[.env.local],PASS,PASS,PASS,PASS
+tests/test_safe_mode.py::test_direct_exclusion[.env],PASS,PASS,PASS,PASS
+tests/test_safe_mode.py::test_direct_exclusion[Credentials.JSON],PASS,PASS,PASS,PASS
+tests/test_safe_mode.py::test_direct_exclusion[ID_RSA],PASS,PASS,PASS,PASS
+tests/test_safe_mode.py::test_direct_exclusion[client.PEM],PASS,PASS,PASS,PASS
+tests/test_safe_mode.py::test_direct_exclusion[id_ed25519],PASS,PASS,PASS,PASS
+tests/test_safe_mode.py::test_direct_exclusion[private.key],PASS,PASS,PASS,PASS
+tests/test_safe_mode.py::test_direct_exclusion[secrets.json],PASS,PASS,PASS,PASS
+tests/test_safe_mode.py::test_direct_exclusion[secrets.yaml],PASS,PASS,PASS,PASS
+tests/test_safe_mode.py::test_existing_output_untouched[src/file.txt],PASS,PASS,PASS,PASS
+tests/test_safe_mode.py::test_existing_output_untouched[src],PASS,PASS,PASS,PASS
+tests/test_safe_mode.py::test_never_open_excluded_file[direct],PASS,PASS,PASS,PASS
+tests/test_safe_mode.py::test_never_open_excluded_file[directory],PASS,PASS,PASS,PASS
+tests/test_safe_mode.py::test_never_open_excluded_file[nul],PASS,PASS,PASS,PASS
+tests/test_safe_mode.py::test_never_open_excluded_file[stdin],PASS,PASS,PASS,PASS
+tests/test_safe_mode.py::test_new_output_not_included,PASS,PASS,PASS,PASS

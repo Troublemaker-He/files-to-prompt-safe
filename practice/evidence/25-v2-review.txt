@@ -1,0 +1,10 @@
+input=utf-8 cli_exit=0 before=b'PASSWORD = "'
+actual: 'config.py\n---\nPASSWORD = "[REDACTED]"\nold_password = "KEEP"\nif_flag == 1\npassword == flag\n\n\n---\n'
+expected: masked first value, intact old_password and comparison
+masked: True unchanged input: True
+result: PASS
+input=utf-8-sig cli_exit=0 before=b'\xef\xbb\xbfPASSWORD '
+actual: 'config.py\n---\n\ufeffPASSWORD = "SYNTHETIC ONE"\nold_password = "KEEP"\nif_flag == 1\npassword == flag\n\n\n---\n'
+expected: masked first value, intact old_password and comparison
+masked: False unchanged input: True
+result: FAIL

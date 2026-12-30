@@ -1,0 +1,40 @@
+Source v2.0  / synthetic inputs
+credentials.json '{"sample":"BLOCKED_A"}'
+.env 'BLOCKED_B'
+config.py 'PASSWORD = "EXAMPLE ONE"\nMODEL_SERVICE_KEY = "EXAMPLE_TWO"\nold_password = "KEEP"\nTIMEOUT = 30'
+$ files-to-prompt demo --safe-mode --include-hidden
+stdout:
+demo\config.py
+---
+PASSWORD = "EXAMPLE ONE"
+MODEL_SERVICE_KEY = "EXAMPLE_TWO"
+old_password = "KEEP"
+TIMEOUT = 30
+
+---
+stderr:
+Safe mode: skipped .env (name or link)
+Safe mode: skipped credentials.json (name or link)
+exit_code=0
+
+$ files-to-prompt demo --safe-mode --redact -n
+stdout:
+demo\config.py
+---
+1  PASSWORD = "[REDACTED]"
+2  MODEL_SERVICE_KEY = "EXAMPLE_TWO"
+3  old_password = "KEEP"
+4  TIMEOUT = 30
+
+---
+stderr:
+Safe mode: skipped credentials.json (name or link)
+exit_code=0
+
+$ files-to-prompt demo/config.py --redact -o demo/config.py
+stdout:
+stderr:
+Error: Output already exists. Choose a new path.
+exit_code=1
+
+All scenario assertions passed. Input bytes unchanged.

@@ -1,0 +1,79 @@
+2026-12-29T23:47:41+08:00
+Windows  Python 3.13.9  Click 8.2.1  pytest 8.4.2
+HEAD before run: 5366ccc
+Working changes: clean
+PYTHONUTF8=1  PYTEST_DISABLE_PLUGIN_AUTOLOAD=1
+$ python -m pytest -q --tb=short -vv
+============================= test session starts =============================
+platform win32 -- Python 3.13.9, pytest-8.4.2, pluggy-1.5.0 -- <home>\anaconda3\python.exe
+cachedir: .pytest_cache
+rootdir: <repo>
+configfile: pyproject.toml
+collecting ... collected 62 items
+
+tests/test_files_to_prompt.py::test_basic_functionality PASSED           [  1%]
+tests/test_files_to_prompt.py::test_include_hidden PASSED                [  3%]
+tests/test_files_to_prompt.py::test_ignore_gitignore PASSED              [  4%]
+tests/test_files_to_prompt.py::test_multiple_paths PASSED                [  6%]
+tests/test_files_to_prompt.py::test_ignore_patterns PASSED               [  8%]
+tests/test_files_to_prompt.py::test_specific_extensions PASSED           [  9%]
+tests/test_files_to_prompt.py::test_mixed_paths_with_options PASSED      [ 11%]
+tests/test_files_to_prompt.py::test_binary_file_warning PASSED           [ 12%]
+tests/test_files_to_prompt.py::test_xml_format_dir[args0] PASSED         [ 14%]
+tests/test_files_to_prompt.py::test_xml_format_dir[args1] PASSED         [ 16%]
+tests/test_files_to_prompt.py::test_output_option[-o] PASSED             [ 17%]
+tests/test_files_to_prompt.py::test_output_option[--output] PASSED       [ 19%]
+tests/test_files_to_prompt.py::test_line_numbers PASSED                  [ 20%]
+tests/test_files_to_prompt.py::test_reading_paths_from_stdin[test_dir1/file1.txt\ntest_dir2/file2.txt-extra_args0] PASSED [ 22%]
+tests/test_files_to_prompt.py::test_reading_paths_from_stdin[test_dir1/file1.txt\ntest_dir2/file2.txt-extra_args1] PASSED [ 24%]
+tests/test_files_to_prompt.py::test_reading_paths_from_stdin[test_dir1/file1.txt\x00test_dir2/file2.txt-extra_args2] PASSED [ 25%]
+tests/test_files_to_prompt.py::test_reading_paths_from_stdin[test_dir1/file1.txt\x00test_dir2/file2.txt-extra_args3] PASSED [ 27%]
+tests/test_files_to_prompt.py::test_paths_from_arguments_and_stdin PASSED [ 29%]
+tests/test_files_to_prompt.py::test_markdown[-m] PASSED                  [ 30%]
+tests/test_files_to_prompt.py::test_markdown[--markdown] PASSED          [ 32%]
+tests/test_redaction.py::test_builtin_names[Password] PASSED             [ 33%]
+tests/test_redaction.py::test_builtin_names[PASSWD] PASSED               [ 35%]
+tests/test_redaction.py::test_builtin_names[API_KEY] PASSED              [ 37%]
+tests/test_redaction.py::test_builtin_names[token] PASSED                [ 38%]
+tests/test_redaction.py::test_builtin_names[access_token] PASSED         [ 40%]
+tests/test_redaction.py::test_builtin_names[secret_key] PASSED           [ 41%]
+tests/test_redaction.py::test_exact_output_and_input_integrity['TEST two'-'[REDACTED]'] PASSED [ 43%]
+tests/test_redaction.py::test_exact_output_and_input_integrity["TEST \\"three\\""-"[REDACTED]"] PASSED [ 45%]
+tests/test_redaction.py::test_exact_output_and_input_integrity[TEST=abc # comment-[REDACTED]] PASSED [ 46%]
+tests/test_redaction.py::test_exact_output_and_input_integrity[-[REDACTED]] PASSED [ 48%]
+tests/test_redaction.py::test_exact_output_and_input_integrity[""-"[REDACTED]"] PASSED [ 50%]
+tests/test_redaction.py::test_exact_output_and_input_integrity['TEST-[REDACTED]] PASSED [ 51%]
+tests/test_redaction.py::test_format_after_filter_and_redaction[extra0----] PASSED [ 53%]
+tests/test_redaction.py::test_format_after_filter_and_redaction[extra1-1  password=] PASSED [ 54%]
+tests/test_redaction.py::test_format_after_filter_and_redaction[extra2-```python] PASSED [ 56%]
+tests/test_redaction.py::test_format_after_filter_and_redaction[extra3-<document_content>] PASSED [ 58%]
+tests/test_redaction.py::test_format_after_filter_and_redaction[extra4-2  token=] PASSED [ 59%]
+tests/test_redaction.py::test_stdin_and_default[\n-opts0] PASSED         [ 61%]
+tests/test_redaction.py::test_stdin_and_default[\x00-opts1] PASSED       [ 62%]
+tests/test_redaction.py::test_reject_alias_before_truncation[file] PASSED [ 64%]
+tests/test_redaction.py::test_reject_alias_before_truncation[directory] PASSED [ 66%]
+tests/test_redaction.py::test_reject_alias_before_truncation[stdin] PASSED [ 67%]
+tests/test_safe_mode.py::test_direct_exclusion[.env] PASSED              [ 69%]
+tests/test_safe_mode.py::test_direct_exclusion[.env.local] PASSED        [ 70%]
+tests/test_safe_mode.py::test_direct_exclusion[ID_RSA] PASSED            [ 72%]
+tests/test_safe_mode.py::test_direct_exclusion[id_ed25519] PASSED        [ 74%]
+tests/test_safe_mode.py::test_direct_exclusion[client.PEM] PASSED        [ 75%]
+tests/test_safe_mode.py::test_direct_exclusion[private.key] PASSED       [ 77%]
+tests/test_safe_mode.py::test_direct_exclusion[Credentials.JSON] PASSED  [ 79%]
+tests/test_safe_mode.py::test_direct_exclusion[secrets.yaml] PASSED      [ 80%]
+tests/test_safe_mode.py::test_direct_exclusion[secrets.json] PASSED      [ 82%]
+tests/test_safe_mode.py::test_never_open_excluded_file[direct] PASSED    [ 83%]
+tests/test_safe_mode.py::test_never_open_excluded_file[directory] PASSED [ 85%]
+tests/test_safe_mode.py::test_never_open_excluded_file[stdin] PASSED     [ 87%]
+tests/test_safe_mode.py::test_never_open_excluded_file[nul] PASSED       [ 88%]
+tests/test_safe_mode.py::test_combinations[-m-```python] PASSED          [ 90%]
+tests/test_safe_mode.py::test_combinations[-c-<document_content>] PASSED [ 91%]
+tests/test_safe_mode.py::test_combinations[-n-1  NORMAL] PASSED          [ 93%]
+tests/test_safe_mode.py::test_default_and_similar_name PASSED            [ 95%]
+tests/test_safe_mode.py::test_existing_output_untouched[src] PASSED      [ 96%]
+tests/test_safe_mode.py::test_existing_output_untouched[src/file.txt] PASSED [ 98%]
+tests/test_safe_mode.py::test_new_output_not_included PASSED             [100%]
+
+============================= 62 passed in 1.12s ==============================
+
+exit_code=0
