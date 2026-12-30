@@ -1,0 +1,22 @@
+.venv
+__pycache__/
+*.py[cod]
+*$py.class
+venv
+.eggs
+.pytest_cache
+*.egg-info
+.DS_Store
+build/
+
+# Local exports and credentials
+.env
+.env.*
+*.pem
+*.key
+credentials.json
+secrets.json
+secrets.yaml
+id_rsa
+id_ed25519
+prompt.txt
